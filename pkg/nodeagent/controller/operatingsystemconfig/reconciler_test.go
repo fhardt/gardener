@@ -22,6 +22,7 @@ import (
 	"github.com/spf13/afero"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/rest"
 	"k8s.io/component-base/version"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -113,6 +114,43 @@ kind: Config
 
 		kubeletCertPath = filepath.Join(kubeletcomponent.PathKubeletDirectory, "pki", "kubelet-client-current.pem")
 		kubeletCertDir = filepath.Join(kubeletcomponent.PathKubeletDirectory, "pki")
+	})
+
+	Context("Reconcile", func() {
+		var (
+			request reconcile.Request
+		)
+
+		BeforeEach(func() {
+			reconciler.Config = nodeagentconfigv1alpha1.OperatingSystemConfigControllerConfig{
+				SecretName: "gardener-node-agent-osc",
+			}
+			reconciler.HostName = "test-host"
+			reconciler.NodeName = node.Name
+			reconciler.CancelContext = func() {}
+		})
+
+		It("should log an error when the expected OSC secret does not exist", func() {
+			request = reconcile.Request{NamespacedName: types.NamespacedName{
+				Name:      "gardener-node-agent-osc",
+				Namespace: metav1.NamespaceSystem,
+			}}
+
+			result, err := reconciler.Reconcile(ctx, request)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result).To(Equal(reconcile.Result{}))
+		})
+
+		It("should not return an error when an unrelated secret does not exist", func() {
+			request = reconcile.Request{NamespacedName: types.NamespacedName{
+				Name:      "some-other-secret",
+				Namespace: metav1.NamespaceSystem,
+			}}
+
+			result, err := reconciler.Reconcile(ctx, request)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result).To(Equal(reconcile.Result{}))
+		})
 	})
 
 	Context("#GetOSVersion", func() {
